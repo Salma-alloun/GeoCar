@@ -1,129 +1,284 @@
-🚗 GeoCar - Plateforme de Location de Voitures avec Suivi GPS Temps Réel
-GeoCar est une application complète de location de voitures qui intègre un suivi GPS en temps réel via un pipeline Big Data (Kafka + Spark + Sedona + PostgreSQL/PostGIS). Les clients peuvent réserver des véhicules, et les managers peuvent suivre leurs flottes sur une carte.
+# 🚗 GeoCar – Plateforme de Location de Voitures avec Suivi GPS en Temps Réel
 
-📋 Table des matières
-Architecture du projet
+**GeoCar** est une application mobile de location de voitures intégrant un système de suivi GPS en temps réel grâce à un pipeline Big Data basé sur **Apache Kafka, Apache Spark, Apache Sedona et PostgreSQL/PostGIS**.
 
-Prérequis
+La plateforme permet aux clients de rechercher et de réserver des véhicules, tout en offrant aux managers une interface de gestion de flotte et de visualisation des déplacements des véhicules sur une carte interactive.
 
-Installation du Backend (NestJS)
+---
 
-Installation du Frontend (React Native / Expo)
+## 📋 Table des matières
 
-Pipeline Big Data : Kafka + Spark + PostgreSQL
+1. [Architecture du projet](#-architecture-du-projet)
+2. [Prérequis](#-prérequis)
+3. [Installation du Backend (NestJS)](#-installation-du-backend-nestjs)
+4. [Installation du Frontend (React Native / Expo)](#-installation-du-frontend-react-native--expo)
+5. [Configuration du pipeline Big Data](#-configuration-du-pipeline-big-data)
+   - [Étape 1 : Démarrer PostgreSQL](#étape-1--démarrer-postgresql)
+   - [Étape 2 : Lancer Kafka](#étape-2--lancer-kafka)
+   - [Étape 3 : Créer le topic Kafka](#étape-3--créer-le-topic-kafka)
+   - [Étape 4 : Lancer Spark](#étape-4--lancer-spark)
+   - [Étape 5 : Créer le script de traitement](#étape-5--créer-le-script-de-traitement)
+   - [Étape 6 : Exécuter le traitement Spark](#étape-6--exécuter-le-traitement-spark)
+6. [Utilisation de l'application](#-utilisation-de-lapplication)
+7. [Vérification du pipeline Big Data](#-vérification-du-pipeline-big-data)
+8. [Auteure](#-auteure)
+9. [Licence](#-licence)
 
-Utilisation de l'application
+---
 
-Auteurs
+## 🏗️ Architecture du projet
 
-🏗️ Architecture du projet <a name="architecture"></a>
-Le projet est divisé en 3 grandes parties :
+Le projet GeoCar est organisé en trois composants principaux :
 
-Backend (NestJS) : Gère l'authentification, les réservations, les véhicules et l'API REST.
+### 1. Backend – NestJS
 
-Frontend (React Native / Expo) : Application mobile pour les clients (recherche, réservation, suivi GPS) et les managers (gestion de flotte, suivi des trajets).
+Le backend expose une API REST permettant de gérer :
 
-Pipeline Big Data :
+- L'authentification et la gestion des utilisateurs.
+- Les véhicules et leur disponibilité.
+- Les réservations et les locations.
+- La gestion des agences et des flottes.
+- La transmission des positions GPS.
 
-PostgreSQL/PostGIS : Stockage des données (véhicules, réservations, historique GPS).
+### 2. Frontend – React Native / Expo
 
-Kafka : Bus de messages pour le streaming des positions GPS en temps réel.
+L'application mobile propose deux interfaces principales :
 
-Spark + Sedona : Traitement des flux GPS et écriture dans PostgreSQL.
+**Espace Client :**
+- Recherche de voitures disponibles.
+- Réservation de véhicules.
+- Démarrage et arrêt d'une location.
+- Transmission de la position GPS.
+- Visualisation de sa position en temps réel.
 
-⚙️ Prérequis <a name="prerequis"></a>
-Node.js (v18 ou supérieur)
+**Espace Manager :**
+- Tableau de bord avec les statistiques de l'agence.
+- Gestion des véhicules et des réservations.
+- Suivi GPS de la flotte en temps réel.
+- Consultation de l'historique des trajets.
 
-Docker Desktop (pour Kafka, Spark, PostgreSQL)
+### 3. Pipeline Big Data
 
-PostgreSQL 18 (installé localement avec PostGIS)
+Le pipeline Big Data assure la collecte, le traitement et le stockage des positions GPS.
 
-Expo Go (sur votre téléphone pour tester l'application mobile)
+| Technologie | Rôle |
+|---|---|
+| Apache Kafka | Collecte et transmission des positions GPS sous forme de flux de messages. |
+| Apache Spark | Traitement des flux de données en temps réel. |
+| Apache Sedona | Extension permettant le traitement des données géospatiales avec Spark. |
+| PostgreSQL | Stockage des données de l'application. |
+| PostGIS | Gestion et exploitation des données géographiques. |
 
-Git
+**Flux de traitement :**
 
-🚀 Installation du Backend (NestJS) <a name="backend"></a>
-Cloner le projet :
+```text
+Application Mobile
+       |
+       | Positions GPS
+       v
+   Apache Kafka
+       |
+       | Topic : positions_gps
+       v
+   Apache Spark
+       |
+       | Traitement des flux
+       v
+   PostgreSQL / PostGIS
+       |
+       v
+  Historique GPS
+       |
+       v
+Visualisation sur la carte
+```
 
-bash
+---
+
+## ⚙️ Prérequis
+
+Avant de commencer, assurez-vous d'avoir installé les outils suivants :
+
+- **Node.js** : version 18 ou supérieure.
+- **npm** : gestionnaire de dépendances Node.js.
+- **Docker Desktop** : pour exécuter Kafka et Spark.
+- **PostgreSQL 18** : avec l'extension PostGIS activée.
+- **Expo Go** : pour tester l'application mobile sur un téléphone.
+- **Git** : pour cloner le projet.
+
+---
+
+## 🚀 Installation du Backend (NestJS)
+
+### 1. Cloner le dépôt
+
+```bash
 git clone https://github.com/Salma-alloun/GeoCar.git
+```
+
+Accéder au dossier backend :
+
+```bash
 cd GeoCar/backend
-Installer les dépendances :
+```
 
-bash
+### 2. Installer les dépendances
+
+```bash
 npm install
-Configurer la base de données :
-Créez un fichier .env à la racine du dossier backend :
+```
 
-env
+### 3. Configurer les variables d'environnement
+
+Créer un fichier `.env` à la racine du dossier `backend` :
+
+```env
 DB_HOST=localhost
 DB_PORT=5432
 DB_USERNAME=postgres
 DB_PASSWORD=votre_mot_de_passe
 DB_DATABASE=geocar
+
 JWT_SECRET=votre_secret_jwt
-KAFKA_BROKER=192.168.1.3:9092 # Remplacez par votre IP Wi-Fi locale
-Lancer le backend :
 
-bash
+KAFKA_BROKER=192.168.1.3:9092
+```
+
+**Remarque :** Remplacez les valeurs par vos propres paramètres de connexion. L'adresse IP `192.168.1.3` doit correspondre à l'adresse IP locale de votre ordinateur.
+
+### 4. Démarrer le backend
+
+```bash
 npm run start:dev
-Le backend sera accessible sur http://localhost:3000.
+```
 
-📱 Installation du Frontend (React Native / Expo) <a name="frontend"></a>
-Aller dans le dossier mobile :
+Le serveur backend sera accessible à l'adresse suivante :
 
-bash
+```text
+http://localhost:3000
+```
+
+---
+
+## 📱 Installation du Frontend (React Native / Expo)
+
+### 1. Accéder au dossier mobile
+
+Depuis la racine du projet :
+
+```bash
 cd GeoCar/mobile
-Installer les dépendances :
+```
 
-bash
+### 2. Installer les dépendances
+
+```bash
 npm install
-Configurer l'adresse de l'API :
-Ouvrez src/api/client.ts et modifiez la ligne BASE_URL avec l'IP de votre PC :
+```
 
-typescript
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.3:3000';
-Lancer l'application :
+### 3. Configurer l'URL de l'API
 
-bash
+Ouvrir le fichier :
+
+```text
+mobile/src/api/client.ts
+```
+
+Modifier la constante `BASE_URL` avec l'adresse IP locale de votre ordinateur :
+
+```typescript
+const BASE_URL =
+  process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.3:3000';
+```
+
+**Important :** Le téléphone et l'ordinateur doivent être connectés au même réseau Wi-Fi. Utilisez l'adresse IP locale de votre ordinateur afin que le téléphone puisse accéder au backend.
+
+### 4. Démarrer l'application mobile
+
+```bash
 npx expo start
-Scannez le QR code avec Expo Go sur votre téléphone (connecté au même Wi-Fi que votre PC).
+```
 
-🔥 Pipeline Big Data : Kafka + Spark + PostgreSQL <a name="bigdata"></a>
-Cette section explique comment lancer l'environnement de streaming pour le suivi GPS.
+Scannez ensuite le QR Code affiché dans le terminal avec l'application **Expo Go** installée sur votre téléphone.
 
-🛠️ Étape 1 : Lancer PostgreSQL
-Assurez-vous que PostgreSQL est démarré sur votre machine. Vérifiez que la base geocar existe et que PostGIS est activé.
+---
 
-🛠️ Étape 2 : Nettoyer et lancer Kafka
-Ouvrez PowerShell et exécutez :
+## 🔥 Configuration du pipeline Big Data
 
-powershell
-# Nettoyer les anciens conteneurs
+Cette section décrit les étapes nécessaires pour mettre en place l'environnement de streaming GPS avec Kafka, Spark et PostgreSQL.
+
+### Étape 1 : Démarrer PostgreSQL
+
+Assurez-vous que le serveur PostgreSQL est démarré.
+
+Vérifiez également que :
+
+- La base de données `geocar` existe.
+- L'extension PostGIS est activée.
+- La table `gps_history` est créée et contient les colonnes nécessaires au stockage des positions GPS.
+
+### Étape 2 : Lancer Kafka
+
+Ouvrir PowerShell et exécuter les commandes suivantes.
+
+**Nettoyer les anciens conteneurs :**
+
+```powershell
 docker stop kafka spark-sedona
 docker rm kafka spark-sedona
+```
 
-# Lancer Kafka avec l'IP de votre PC (ex: 192.168.1.3)
+**Démarrer Kafka :**
+
+```powershell
 docker run -d --name kafka --network geocar-net -p 9092:9092 -e KAFKA_NODE_ID=1 -e KAFKA_PROCESS_ROLES=broker,controller -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@kafka:9093 -e KAFKA_LISTENERS=PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093 -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://192.168.1.3:9092 -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER -e KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 apache/kafka:4.4.0
-🛠️ Étape 3 : Créer le topic positions_gps
-Attendez 10 secondes que Kafka démarre, puis :
+```
 
-powershell
+**Remarque :** Remplacez `192.168.1.3` par l'adresse IP locale de votre ordinateur.
+
+Le réseau Docker `geocar-net` doit exister avant le démarrage du conteneur.
+
+S'il n'existe pas, créez-le avec :
+
+```powershell
+docker network create geocar-net
+```
+
+### Étape 3 : Créer le topic Kafka
+
+Attendre quelques secondes pour permettre à Kafka de démarrer, puis exécuter :
+
+```powershell
 docker exec kafka /opt/kafka/bin/kafka-topics.sh --create --topic positions_gps --bootstrap-server 192.168.1.3:9092 --partitions 3 --replication-factor 1
-🛠️ Étape 4 : Lancer Spark et installer psycopg2
-powershell
-# Lancer le conteneur Spark
+```
+
+Le topic `positions_gps` recevra les messages contenant les positions GPS des véhicules.
+
+### Étape 4 : Lancer Spark
+
+Démarrer le conteneur Spark :
+
+```powershell
 docker run -d --name spark-sedona --network geocar-net -p 8080:8080 -p 7077:7077 -p 4040:4040 geocar-spark:sedona tail -f /dev/null
+```
 
-# Entrer dans le conteneur
+Accéder au conteneur :
+
+```powershell
 docker exec -it spark-sedona bash
+```
 
-# Installer le connecteur Python pour PostgreSQL
+Installer le connecteur Python pour PostgreSQL :
+
+```bash
 pip install psycopg2-binary
-🛠️ Étape 5 : Créer le script Spark
-Toujours dans le conteneur Spark, créez le fichier /tmp/spark_postgres.py :
+```
 
-bash
+### Étape 5 : Créer le script de traitement
+
+À l'intérieur du conteneur Spark, créer le fichier suivant :
+
+```bash
 cat > /tmp/spark_postgres.py << 'EOF'
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import from_json, col
@@ -157,31 +312,42 @@ parsed_df = df.selectExpr("CAST(value AS STRING)") \
     .select(from_json(col("value"), schema).alias("data")) \
     .select("data.*")
 
+
 def write_to_postgres(batch_df, batch_id):
     if batch_df.count() == 0:
         return
 
     rows = batch_df.collect()
-    
+
     conn = psycopg2.connect(
-        dbname="geocar",      
-        user="postgres",         
-        password="salma",     
-        host="host.docker.internal",      
+        dbname="geocar",
+        user="postgres",
+        password="salma",
+        host="host.docker.internal",
         port="5432"
     )
+
     cursor = conn.cursor()
 
     for row in rows:
         cursor.execute("""
             INSERT INTO gps_history (vehicle_id, position, recorded_at)
-            VALUES (%s, ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography, NOW())
+            VALUES (
+                %s,
+                ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography,
+                NOW()
+            )
         """, (row.vehicle_id, row.lon, row.lat))
-    
+
     conn.commit()
     cursor.close()
     conn.close()
-    print(f"✅ Batch {batch_id} : {len(rows)} position(s) enregistrée(s) en base.")
+
+    print(
+        f"Batch {batch_id} : "
+        f"{len(rows)} position(s) enregistrée(s) en base."
+    )
+
 
 query = parsed_df.writeStream \
     .foreachBatch(write_to_postgres) \
@@ -190,44 +356,97 @@ query = parsed_df.writeStream \
 
 query.awaitTermination()
 EOF
-🛠️ Étape 6 : Lancer Spark
-bash
-/spark/bin/spark-submit --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.3.2 /tmp/spark_postgres.py
-Attendez que Batch: 0 s'affiche. Laissez ce terminal ouvert.
+```
 
-🎯 Utilisation de l'application <a name="utilisation"></a>
-👤 Côté Client
-Connexion : Connectez-vous avec un compte client.
+**Configuration à vérifier :**
 
-Réservation : Cherchez une voiture disponible, choisissez les dates et payez.
+Dans le script, adaptez les paramètres suivants à votre environnement :
 
-Démarrer la location : Allez dans "Historique", cliquez sur "Démarrer la location". Le GPS s'active et envoie votre position toutes les 10 secondes.
+- `192.168.1.3` : adresse IP de l'ordinateur hébergeant Kafka.
+- `dbname` : nom de la base PostgreSQL.
+- `user` : utilisateur PostgreSQL.
+- `password` : mot de passe PostgreSQL.
+- `host.docker.internal` : permet au conteneur Docker d'accéder au serveur PostgreSQL installé sur l'hôte.
 
-Suivre ma voiture : Cliquez sur "Suivre ma voiture" pour voir votre position sur la carte en temps réel.
+### Étape 6 : Exécuter le traitement Spark
 
-Arrêter le suivi : Quand vous avez terminé, cliquez sur "Arrêter le suivi GPS".
+Toujours à l'intérieur du conteneur Spark, lancer :
 
-🏢 Côté Manager
-Connexion : Connectez-vous avec un compte manager.
+```bash
+/spark/bin/spark-submit \
+  --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.3.2 \
+  /tmp/spark_postgres.py
+```
 
-Dashboard : Consultez les statistiques de votre agence.
+Attendre l'apparition du premier batch dans le terminal.
 
-Suivi en temps réel : Cliquez sur "Suivre mes voitures (Temps Réel)" pour voir toutes vos voitures en mouvement.
+Laisser ce processus actif pour permettre le traitement continu des positions GPS.
 
-Historique des trajets : Allez dans l'onglet "Historique Trajets" pour voir la ligne bleue du trajet d'une voiture.
+---
 
-Gestion : Ajoutez/supprimez des voitures et gérez les réservations.
+## 🎯 Utilisation de l'application
 
-🔄 Vérifier que Spark fonctionne
-Lorsqu'un client clique sur "Démarrer la location", regardez le terminal Spark :
+### 👤 Espace Client
 
-text
-✅ Batch 1 : 1 position(s) enregistrée(s) en base.
-Cela signifie que la position a été enregistrée dans PostgreSQL.
+1. **Connexion :** Se connecter avec un compte client.
+2. **Réservation :** Rechercher une voiture disponible, sélectionner les dates et effectuer la réservation.
+3. **Démarrage de la location :** Accéder à l'onglet « Historique », puis cliquer sur « Démarrer la location ».
+4. **Suivi GPS :** Une fois la location démarrée, l'application active le suivi GPS et transmet la position du véhicule toutes les 10 secondes.
+5. **Visualisation :** Cliquer sur « Suivre ma voiture » pour visualiser la position sur une carte en temps réel.
+6. **Arrêt du suivi :** À la fin de la location, cliquer sur « Arrêter le suivi GPS ».
 
-👥 Auteurs <a name="auteurs"></a>
-Salma Alloun - Développement Backend, Frontend et Pipeline Big Data.
+### 🏢 Espace Manager
 
-📄 Licence
-Ce projet est réalisé dans le cadre d'un projet académique. Toute reproduction est interdite sans autorisation.
+1. **Connexion :** Se connecter avec un compte manager.
+2. **Dashboard :** Consulter les statistiques de l'agence.
+3. **Suivi en temps réel :** Cliquer sur « Suivre mes voitures (Temps Réel) » pour visualiser les véhicules de la flotte sur la carte.
+4. **Historique des trajets :** Accéder à l'onglet « Historique Trajets » pour consulter les itinéraires parcourus.
+5. **Gestion de la flotte :** Ajouter ou supprimer des véhicules et gérer les réservations.
 
+---
+
+## 🔄 Vérification du pipeline Big Data
+
+Pour vérifier le bon fonctionnement du pipeline, démarrer une location depuis l'application mobile.
+
+Les positions GPS envoyées par l'application sont :
+
+1. Transmises au topic Kafka `positions_gps`.
+2. Consommées par Spark à travers le connecteur Kafka.
+3. Transformées en données exploitables.
+4. Insérées dans la table `gps_history` de PostgreSQL/PostGIS.
+
+**Exemple de résultat dans le terminal Spark :**
+
+```text
+Batch 1 : 1 position(s) enregistrée(s) en base.
+```
+
+Ce message indique qu'un batch contenant une position GPS a été traité et que l'insertion dans PostgreSQL a été effectuée.
+
+Vous pouvez également vérifier les données directement dans PostgreSQL :
+
+```sql
+SELECT
+    vehicle_id,
+    ST_AsText(position::geometry) AS position,
+    recorded_at
+FROM gps_history
+ORDER BY recorded_at DESC;
+```
+
+---
+
+## 👩‍💻 Auteure
+
+**Salma Alloun**
+
+Développement Backend, Frontend et Pipeline Big Data.
+
+---
+
+## 📄 Licence
+
+Ce projet a été réalisé dans le cadre d'un projet académique.
+
+Toute reproduction ou réutilisation du projet nécessite l'autorisation préalable de son auteure.
