@@ -49,7 +49,6 @@ export default function HistoryScreen({ navigation }: any) {
     }
   };
 
-  // ✅ DÉMARRER LE SUIVI
   const handleStart = async (item: any) => {
     try {
       await apiFetch(`/reservations/${item.id}/start`, { method: 'PATCH' });
@@ -60,7 +59,6 @@ export default function HistoryScreen({ navigation }: any) {
     }
   };
 
-  // ✅ ARRÊTER LE SUIVI
   const handleStop = async (item: any) => {
     Alert.alert(
       "Arrêter le suivi",
@@ -73,7 +71,7 @@ export default function HistoryScreen({ navigation }: any) {
           onPress: async () => {
             try {
               await apiFetch(`/reservations/${item.id}/stop`, { method: 'PATCH' });
-              fetchReservations(); // Rafraîchit la liste pour repasser en CONFIRMED
+              fetchReservations();
             } catch (error: any) {
               Alert.alert('Erreur', error.message);
             }
@@ -99,29 +97,31 @@ export default function HistoryScreen({ navigation }: any) {
     return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
-  // ✅ CORRECTION : Filtre mis à jour pour prendre en compte le statut ONGOING
+  // ✅ FILTRE CORRIGÉ
   const filteredReservations = reservations.filter((r) => {
     const now = new Date();
     const start = new Date(r.start_date);
     const end = new Date(r.end_date);
 
+    // 1. Statuts explicites (prioritaires)
     if (r.status === 'CANCELLED') return activeTab === 'cancelled';
     if (r.status === 'COMPLETED') return activeTab === 'past';
-    
-    // Si le statut est ONGOING, on le met dans "En cours" peu importe les dates
     if (r.status === 'ONGOING') return activeTab === 'ongoing';
 
-    // Si le statut est CONFIRMED (payé) mais les dates sont en cours
-    if (r.status === 'CONFIRMED' && start <= now && end >= now) return activeTab === 'ongoing';
-    
+    // 2. Si la date de fin est dépassée, on la met dans "Terminées"
+    if (end < now && r.status !== 'ONGOING') return activeTab === 'past';
+
+    // 3. Si la date de début est dans le futur, on la met dans "À venir"
     if (start > now) return activeTab === 'upcoming';
-    return activeTab === 'past';
+
+    // 4. Sinon (date en cours), on la met dans "En cours"
+    return activeTab === 'ongoing';
   });
 
   const getStatusInfo = (reservation: any) => {
     if (reservation.status === 'CANCELLED') return { color: '#dc3545', text: 'Annulée' };
     if (reservation.status === 'COMPLETED') return { color: '#0056b3', text: 'Terminée' };
-    if (reservation.status === 'ONGOING') return { color: '#0056b3', text: 'Suivi actif' }; // ✅
+    if (reservation.status === 'ONGOING') return { color: '#0056b3', text: 'Suivi actif' };
     if (reservation.payment_status === 'PAID') return { color: '#28a745', text: 'Payée' };
     return { color: '#f0ad4e', text: 'En attente' };
   };
@@ -181,7 +181,6 @@ export default function HistoryScreen({ navigation }: any) {
                 </View>
               )}
 
-              {/* ✅ BOUTON DÉMARRER (si Confirmé et Payé) */}
               {item.status === 'CONFIRMED' && item.payment_status === 'PAID' && (
                 <TouchableOpacity style={[styles.payBtn, { backgroundColor: '#0056b3', marginTop: 10 }]} onPress={() => handleStart(item)}>
                   <Ionicons name="play" size={16} color="#fff" />
@@ -189,7 +188,6 @@ export default function HistoryScreen({ navigation }: any) {
                 </TouchableOpacity>
               )}
 
-              {/* ✅ BOUTONS SUIVRE & ARRÊTER (si suivi actif) */}
               {item.status === 'ONGOING' && (
                 <View style={{ marginTop: 10, gap: 8 }}>
                   <TouchableOpacity style={[styles.payBtn, { backgroundColor: '#28a745' }]} onPress={() => navigation.navigate('TrackingScreen', { reservation: item })}>

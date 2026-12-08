@@ -4,7 +4,7 @@ import { jwtDecode } from 'jwt-decode';
 
 type AuthContextType = {
   token: string | null;
-  role: string | null; // <-- On ajoute le rôle
+  role: string | null;
   isLoading: boolean;
   login: (token: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -14,7 +14,7 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
-  const [role, setRole] = useState<string | null>(null); // <-- État du rôle
+  const [role, setRole] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -24,9 +24,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setToken(savedToken);
           try {
             const decoded: any = jwtDecode(savedToken);
-            setRole(decoded.role); // <-- On lit le rôle dans le token
+            setRole(decoded.role);
           } catch (e) {
             console.error("Token invalide", e);
+            // Token invalide, on le supprime
+            SecureStore.deleteItemAsync('token');
+            setToken(null);
           }
         }
       })
@@ -37,7 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await SecureStore.setItemAsync('token', newToken);
     setToken(newToken);
     const decoded: any = jwtDecode(newToken);
-    setRole(decoded.role); // <-- On met à jour le rôle à la connexion
+    setRole(decoded.role);
   };
 
   const logout = async () => {

@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
-const BASE_URL = 'http://192.168.1.3:3000'; // L'IP de ton PC Wi-Fi
+const BASE_URL = 'http://10.130.201.91:3000'; // L'IP de ton PC Wi-Fi
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = await SecureStore.getItemAsync('token');

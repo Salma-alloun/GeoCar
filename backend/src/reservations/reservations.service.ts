@@ -31,11 +31,9 @@ export class ReservationsService {
 
     this.validateDates(startDate, endDate);
 
-    // 1. Vérifier la voiture
     const vehicle = await this.vehicleRepository.findOne({ where: { id: dto.vehicle_id } });
     if (!vehicle) throw new NotFoundException('Véhicule introuvable.');
 
-    // 2. Vérifier les conflits (on exclut les annulées)
     const overlappingReservation = await this.reservationRepository.findOne({
       where: {
         vehicle_id: dto.vehicle_id,
@@ -49,16 +47,13 @@ export class ReservationsService {
       throw new ConflictException('Ce véhicule est déjà réservé sur cette période.');
     }
 
-    // 3. Calculer le prix
     const diffTime = Math.abs(endDate.getTime() - startDate.getTime());
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     const total_price = diffDays * parseFloat(vehicle.daily_price);
 
-    // 4. Calculer la deadline (maintenant + 15 minutes)
     const payment_deadline = new Date();
     payment_deadline.setMinutes(payment_deadline.getMinutes() + 15);
 
-    // 5. Créer la réservation
     const reservation = this.reservationRepository.create({
       user_id: userId,
       vehicle_id: dto.vehicle_id,
@@ -73,7 +68,7 @@ export class ReservationsService {
     return await this.reservationRepository.save(reservation);
   }
 
-  // NOUVELLE MÉTHODE : Simuler le paiement
+  // ✅ Paiement : Voiture passe en RENTED
   async payReservation(id: string) {
     const reservation = await this.findOne(id);
 
@@ -81,19 +76,20 @@ export class ReservationsService {
       throw new BadRequestException('Cette réservation est déjà payée.');
     }
 
-    // Vérifier si la deadline est dépassée
     if (reservation.payment_deadline && new Date() > reservation.payment_deadline) {
       throw new BadRequestException('Le délai de paiement est expiré. La réservation est annulée.');
     }
 
     reservation.payment_status = PaymentStatus.PAID;
     reservation.status = ReservationStatus.CONFIRMED;
+    await this.reservationRepository.save(reservation);
 
-    return await this.reservationRepository.save(reservation);
+    await this.vehicleRepository.update(reservation.vehicle_id, { status: 'RENTED' });
+
+    return reservation;
   }
 
-  // CRON JOB : Annule les réservations non payées après 15 min
-  @Cron(CronExpression.EVERY_MINUTE) // Tourne toutes les minutes
+  @Cron(CronExpression.EVERY_MINUTE)
   async cancelExpiredReservations() {
     const now = new Date();
 
@@ -108,6 +104,32 @@ export class ReservationsService {
 
     if (result.affected && result.affected > 0) {
       console.log(`✅ ${result.affected} réservation(s) non payée(s) annulée(s) automatiquement.`);
+    }
+  }
+
+  // ✅ Fin de location : La voiture redevient AVAILABLE
+  @Cron(CronExpression.EVERY_MINUTE)
+  async autoCompleteExpiredReservations() {
+    const now = new Date();
+
+    const expiredReservations = await this.reservationRepository.find({
+      where: [
+        { status: ReservationStatus.CONFIRMED, end_date: LessThan(now) },
+        { status: ReservationStatus.ONGOING, end_date: LessThan(now) },
+      ],
+    });
+
+    if (expiredReservations.length === 0) return;
+
+    for (const reservation of expiredReservations) {
+      reservation.status = ReservationStatus.COMPLETED;
+      await this.reservationRepository.save(reservation);
+
+      await this.vehicleRepository.update(reservation.vehicle_id, {
+        status: 'AVAILABLE',
+      });
+
+      console.log(`⏰ Réservation ${reservation.id} terminée automatiquement (date de fin dépassée).`);
     }
   }
 
@@ -134,20 +156,21 @@ export class ReservationsService {
   }
 
   async findAllForUser(userId: string) {
-  const query = `
-    SELECT 
-      r.*,
-      v.brand as vehicle_brand,
-      v.model as vehicle_model,
-      v.registration_number,
-      v.daily_price
-    FROM reservations r
-    LEFT JOIN vehicles v ON r.vehicle_id = v.id
-    WHERE r.user_id = $1
-    ORDER BY r.created_at DESC
-  `;
-  return this.reservationRepository.query(query, [userId]);
-}
+    const query = `
+      SELECT 
+        r.*,
+        v.brand as vehicle_brand,
+        v.model as vehicle_model,
+        v.registration_number,
+        v.daily_price
+      FROM reservations r
+      LEFT JOIN vehicles v ON r.vehicle_id = v.id
+      WHERE r.user_id = $1
+      ORDER BY r.created_at DESC
+    `;
+    return this.reservationRepository.query(query, [userId]);
+  }
+
   async findByAgency(agencyId: string) {
     const query = `
       SELECT 
@@ -165,8 +188,6 @@ export class ReservationsService {
     return this.reservationRepository.query(query, [agencyId]);
   }
 
-    // --- NOUVELLES MÉTHODES POUR LE SUIVI GPS ---
-
   async startReservation(id: string) {
     const reservation = await this.findOne(id);
 
@@ -177,10 +198,16 @@ export class ReservationsService {
     reservation.status = ReservationStatus.ONGOING;
     await this.reservationRepository.save(reservation);
 
-    // Mettre à jour le véhicule en RENTED (Optionnel, mais recommandé)
-    await this.vehicleRepository.update(reservation.vehicle_id, { status: 'RENTED' });
-
     return reservation;
+  }
+
+  async stopReservation(id: string) {
+    const reservation = await this.findOne(id);
+    if (reservation.status !== ReservationStatus.ONGOING) {
+      throw new BadRequestException("La réservation n'est pas en cours de suivi.");
+    }
+    reservation.status = ReservationStatus.CONFIRMED;
+    return this.reservationRepository.save(reservation);
   }
 
   async endReservation(id: string) {
@@ -193,13 +220,12 @@ export class ReservationsService {
     reservation.status = ReservationStatus.COMPLETED;
     await this.reservationRepository.save(reservation);
 
-    // Remettre le véhicule en AVAILABLE (Optionnel)
     await this.vehicleRepository.update(reservation.vehicle_id, { status: 'AVAILABLE' });
 
     return reservation;
   }
 
-  // Récupérer les voitures en cours de location pour une agence
+  // ✅ CORRECTION ICI : On affiche les voitures si la réservation est CONFIRMED ou ONGOING
   async findRentedVehiclesByAgency(agencyId: string) {
     const query = `
       SELECT 
@@ -216,17 +242,8 @@ export class ReservationsService {
       JOIN reservations r ON r.vehicle_id = v.id
       JOIN users u ON r.user_id = u.id
       WHERE v.agency_id = $1 
-        AND r.status = 'ONGOING'
+        AND r.status IN ('ONGOING', 'CONFIRMED') 
     `;
     return this.reservationRepository.query(query, [agencyId]);
   }
-   async stopReservation(id: string) {
-  const reservation = await this.findOne(id);
-  if (reservation.status !== ReservationStatus.ONGOING) {
-    throw new BadRequestException("La réservation n'est pas en cours de suivi.");
-  }
-  reservation.status = ReservationStatus.CONFIRMED;
-  return this.reservationRepository.save(reservation);
-}
-
 }

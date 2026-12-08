@@ -29,20 +29,21 @@ export default function StackNavigator() {
       {token == null ? (
         <>
           <Stack.Screen name="Login" component={LoginScreen} />
-          <Stack.Screen name="Register" component={RegisterScreen} />
+          {/* ✅ Register est accessible depuis Login */}
+          <Stack.Screen 
+            name="Register" 
+            component={RegisterScreen} 
+            options={{ presentation: 'modal', headerShown: true, title: 'Inscription' }}
+          />
         </>
       ) : (
         <>
           <Stack.Screen name="App" component={TabNavigator} />
-          
-          {/* Écran de réservation (modal) */}
           <Stack.Screen 
             name="Reservation" 
             component={ReservationScreen} 
             options={{ presentation: 'modal', headerShown: true, title: 'Réservation' }} 
           />
-
-          {/* Écrans de suivi GPS */}
           <Stack.Screen 
             name="TrackingScreen" 
             component={TrackingScreen} 
@@ -53,8 +54,6 @@ export default function StackNavigator() {
             component={AgencyTrackingScreen} 
             options={{ headerShown: true, title: 'Suivi de la flotte (Temps Réel)' }} 
           />
-
-          {/* Écran d'historique */}
           <Stack.Screen 
             name="ManagerVehicleHistoryScreen" 
             component={ManagerVehicleHistoryScreen} 

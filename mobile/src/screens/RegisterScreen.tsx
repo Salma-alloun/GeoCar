@@ -1,126 +1,129 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import { apiFetch } from '../api/client';
 
-export default function ReservationsScreen({ navigation }: any) {
-  const [reservations, setReservations] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function RegisterScreen() {
+  const navigation = useNavigation<any>();
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    fetchReservations();
-    const unsubscribe = navigation.addListener('focus', () => {
-      fetchReservations(); // Recharge à chaque retour sur l'onglet
-    });
-    return unsubscribe;
-  }, [navigation]);
+  const handleRegister = async () => {
+    if (!fullName || !email || !password) {
+      Alert.alert('Erreur', 'Veuillez remplir tous les champs obligatoires.');
+      return;
+    }
 
-  const fetchReservations = async () => {
     setLoading(true);
     try {
-      // On récupère TOUTES les réservations et on filtre côté client
-      // (Idéalement, on ferait un GET /reservations/me)
-      const data = await apiFetch('/reservations');
-      
-      // ⚠️ Filtrage temporaire : on ne garde que les réservations de l'utilisateur 1
-      // (Plus tard, le backend filtrera par l'ID du token)
-      const myReservations = data.filter((r: any) => r.user_id === "1");
-      
-      setReservations(myReservations);
-    } catch (error) {
-      console.error(error);
-      Alert.alert('Erreur', 'Impossible de charger les réservations.');
+      // Appel à la route POST /users/register du backend
+      await apiFetch('/users/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          full_name: fullName,
+          email: email,
+          phone: phone,
+          password: password,
+        }),
+      });
+
+      Alert.alert(
+        'Succès 🎉',
+        'Votre compte a été créé avec succès. Vous pouvez maintenant vous connecter.',
+        [{ text: 'OK', onPress: () => navigation.navigate('Login') }]
+      );
+    } catch (error: any) {
+      Alert.alert('Erreur', error.message || "Une erreur est survenue lors de l'inscription.");
     } finally {
       setLoading(false);
     }
   };
 
-  const formatDate = (dateString: string) => {
-    const d = new Date(dateString);
-    return d.toLocaleDateString('fr-FR');
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'CONFIRMED': return '#28a745';
-      case 'PENDING': return '#f0ad4e';
-      case 'CANCELLED': return '#dc3545';
-      case 'COMPLETED': return '#0056b3';
-      default: return '#999';
-    }
-  };
-
-  const getStatusText = (status: string) => {
-    switch (status) {
-      case 'CONFIRMED': return 'Confirmée';
-      case 'PENDING': return 'En attente';
-      case 'CANCELLED': return 'Annulée';
-      case 'COMPLETED': return 'Terminée';
-      default: return status;
-    }
-  };
-
-  if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#0056b3" />
-      </View>
-    );
-  }
-
   return (
-    <View style={styles.container}>
-      <FlatList
-        data={reservations}
-        keyExtractor={(item) => item.id.toString()}
-        renderItem={({ item }) => (
-          <View style={styles.card}>
-            <View style={styles.headerRow}>
-              <Text style={styles.cardTitle}>Réservation #{item.id}</Text>
-              <View style={[styles.statusBadge, { backgroundColor: getStatusColor(item.status) }]}>
-                <Text style={styles.statusText}>{getStatusText(item.status)}</Text>
-              </View>
-            </View>
-            
-            <View style={styles.infoRow}>
-              <Ionicons name="calendar" size={16} color="#666" />
-              <Text style={styles.infoText}>Du {formatDate(item.start_date)} au {formatDate(item.end_date)}</Text>
-            </View>
-            
-            <View style={styles.infoRow}>
-              <Ionicons name="cash" size={16} color="#666" />
-              <Text style={styles.infoText}>Total : {item.total_price} MAD</Text>
-            </View>
-          </View>
-        )}
-        ListEmptyComponent={
-          <View style={styles.center}>
-            <Ionicons name="car-outline" size={60} color="#ccc" />
-            <Text style={styles.emptyText}>Vous n'avez aucune réservation pour le moment.</Text>
-          </View>
-        }
+    <ScrollView contentContainerStyle={styles.container}>
+      <Text style={styles.title}>Créer un compte</Text>
+      <Text style={styles.subtitle}>Rejoignez GeoCar et louez votre voiture</Text>
+
+      <Text style={styles.label}>Nom complet *</Text>
+      <TextInput
+        style={styles.input}
+        placeholder="Ex: Salma Alloun"
+        value={fullName}
+        onChangeText={setFullName}
       />
-    </View>
+
+      <Text style={styles.label}>Email *</Text>
+      <TextInput
+        style={styles.input}
+        placeholder="Ex: salma@example.com"
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        keyboardType="email-address"
+      />
+
+      <Text style={styles.label}>Téléphone (optionnel)</Text>
+      <TextInput
+        style={styles.input}
+        placeholder="Ex: 0612345678"
+        value={phone}
+        onChangeText={setPhone}
+        keyboardType="phone-pad"
+      />
+
+      <Text style={styles.label}>Mot de passe *</Text>
+      <View style={styles.passwordContainer}>
+        <TextInput
+          style={styles.passwordInput}
+          placeholder="••••••••"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry={!showPassword}
+        />
+        <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowPassword(!showPassword)}>
+          <Ionicons name={showPassword ? 'eye-off' : 'eye'} size={24} color="#666" />
+        </TouchableOpacity>
+      </View>
+
+      <TouchableOpacity style={styles.button} onPress={handleRegister} disabled={loading}>
+        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>S'inscrire</Text>}
+      </TouchableOpacity>
+
+      <TouchableOpacity style={styles.loginLink} onPress={() => navigation.navigate('Login')}>
+        <Text style={styles.loginText}>Déjà un compte ? Se connecter</Text>
+      </TouchableOpacity>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f5f5f5', padding: 15 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 50 },
-  emptyText: { fontSize: 16, color: '#999', marginTop: 10 },
-  
-  card: {
-    backgroundColor: '#fff',
-    padding: 15,
-    borderRadius: 12,
-    marginBottom: 15,
-    elevation: 2,
+  container: { flexGrow: 1, justifyContent: 'center', padding: 20, backgroundColor: '#fff' },
+  title: { fontSize: 28, fontWeight: 'bold', color: '#0056b3', textAlign: 'center', marginBottom: 5 },
+  subtitle: { fontSize: 14, color: '#666', textAlign: 'center', marginBottom: 30 },
+
+  label: { fontSize: 14, fontWeight: '600', color: '#444', marginBottom: 5, marginTop: 10 },
+  input: { borderWidth: 1, borderColor: '#ccc', padding: 15, borderRadius: 8, marginBottom: 10, backgroundColor: '#fafafa' },
+
+  passwordContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 8,
+    marginBottom: 20,
+    backgroundColor: '#fafafa',
   },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  cardTitle: { fontSize: 16, fontWeight: 'bold', color: '#333' },
-  statusBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
-  statusText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
-  
-  infoRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
-  infoText: { fontSize: 14, color: '#555', marginLeft: 8 },
+  passwordInput: { flex: 1, padding: 15 },
+  eyeIcon: { padding: 15 },
+
+  button: { backgroundColor: '#0056b3', padding: 15, borderRadius: 8, alignItems: 'center', marginTop: 10 },
+  buttonText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
+
+  loginLink: { marginTop: 20, alignItems: 'center' },
+  loginText: { color: '#0056b3', fontSize: 14 },
 });

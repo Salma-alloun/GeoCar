@@ -8,7 +8,7 @@ import { Kafka } from 'kafkajs';
 export class GpsService {
   private kafka = new Kafka({
     clientId: 'geocar-backend',
-    brokers: ['192.168.1.3:9092'],
+    brokers: ['10.130.201.91:9092'],
   });
   private producer = this.kafka.producer();
 

@@ -9,7 +9,7 @@ import AdminDashboardScreen from '../screens/AdminDashboardScreen';
 import ManagerDashboardScreen from '../screens/ManagerDashboardScreen';
 import ManagerVehiclesScreen from '../screens/ManagerVehiclesScreen';
 import ManagerReservationsScreen from '../screens/ManagerReservationsScreen';
-import ManagerVehicleHistoryScreen from '../screens/ManagerVehicleHistoryScreen'; // <-- Changement
+import ManagerVehicleHistoryScreen from '../screens/ManagerVehicleHistoryScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
@@ -20,7 +20,21 @@ export default function TabNavigator() {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
+        // ✅ CONFIGURATION DU HEADER BLEU
         headerShown: true,
+        headerStyle: {
+          backgroundColor: '#0056b3', // Couleur de fond bleue
+          elevation: 0, // Enlève l'ombre (optionnel)
+          shadowOpacity: 0, // Enlève l'ombre (optionnel)
+        },
+        headerTintColor: '#fff', // Couleur du texte et de la flèche de retour (blanc)
+        headerTitleStyle: {
+          fontWeight: 'bold',
+          fontSize: 20,
+        },
+        headerTitle: 'GeoCar', // ✅ Titre par défaut pour TOUTES les pages
+
+        // Configuration des icônes du bas
         tabBarIcon: ({ color, size }) => {
           let iconName: any = 'home';
           if (route.name === 'Carte') iconName = 'map';
@@ -29,27 +43,25 @@ export default function TabNavigator() {
           if (route.name === 'Manager') iconName = 'business';
           if (route.name === 'Mes Voitures') iconName = 'car';
           if (route.name === 'Réservations') iconName = 'list';
-          if (route.name === 'Historique Trajets') iconName = 'time'; // <-- Changement
+          if (route.name === 'Historique Trajets') iconName = 'time';
           if (route.name === 'Profil') iconName = 'person';
           return <Ionicons name={iconName} size={size} color={color} />;
         },
         tabBarActiveTintColor: '#0056b3',
+        tabBarInactiveTintColor: '#999',
       })}
     >
       {role === 'ADMIN' ? (
         <>
-          <Tab.Screen name="Admin" component={AdminDashboardScreen} options={{ title: 'Dashboard' }} />
+          <Tab.Screen name="Admin" component={AdminDashboardScreen} />
           <Tab.Screen name="Profil" component={ProfileScreen} />
         </>
       ) : role === 'MANAGER' ? (
         <>
-          <Tab.Screen name="Manager" component={ManagerDashboardScreen} options={{ title: 'Dashboard' }} />
+          <Tab.Screen name="Manager" component={ManagerDashboardScreen} />
           <Tab.Screen name="Mes Voitures" component={ManagerVehiclesScreen} />
           <Tab.Screen name="Réservations" component={ManagerReservationsScreen} />
-          
-          {/* ✅ ONGLET HISTORIQUE (Trajets) dans la barre */}
-          <Tab.Screen name="Historique Trajets" component={ManagerVehicleHistoryScreen} options={{ title: 'Historique' }} />
-          
+          <Tab.Screen name="Historique Trajets" component={ManagerVehicleHistoryScreen} />
           <Tab.Screen name="Profil" component={ProfileScreen} />
         </>
       ) : (

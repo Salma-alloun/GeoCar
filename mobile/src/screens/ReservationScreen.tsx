@@ -2,14 +2,13 @@ import React, { useState } from 'react';
 import { 
   View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, Platform 
 } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker'; // <-- Import
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { apiFetch } from '../api/client';
 
 export default function ReservationScreen({ route, navigation }: any) {
   const vehicle = route?.params?.vehicle;
   
-  // Dates par défaut : Aujourd'hui et Demain
   const today = new Date();
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -17,7 +16,6 @@ export default function ReservationScreen({ route, navigation }: any) {
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(tomorrow);
   
-  // États pour afficher/masquer les calendriers
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showEndPicker, setShowEndPicker] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -33,17 +31,14 @@ export default function ReservationScreen({ route, navigation }: any) {
     );
   }
 
-  // Calcul du nombre de jours et du prix estimé
   const diffTime = Math.abs(endDate.getTime() - startDate.getTime());
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   const totalPrice = diffDays * parseFloat(vehicle.daily_price);
 
-  // Gestion du changement de date
   const onStartDateChange = (event: any, selectedDate?: Date) => {
-    setShowStartPicker(Platform.OS === 'ios'); // Sur iOS, on garde le picker ouvert
+    setShowStartPicker(Platform.OS === 'ios');
     if (selectedDate) {
       setStartDate(selectedDate);
-      // Si la date de fin devient antérieure, on la repousse
       if (endDate <= selectedDate) {
         const newEndDate = new Date(selectedDate);
         newEndDate.setDate(newEndDate.getDate() + 1);
@@ -60,69 +55,67 @@ export default function ReservationScreen({ route, navigation }: any) {
   };
 
   const handleReserve = async () => {
-  if (endDate <= startDate) {
-    Alert.alert('Erreur', 'La date de fin doit être après la date de début.');
-    return;
-  }
+    if (loading) return; // ✅ Empêche le double clic
+    if (endDate <= startDate) {
+      Alert.alert('Erreur', 'La date de fin doit être après la date de début.');
+      return;
+    }
 
-  setLoading(true);
-  try {
-    const startISO = startDate.toISOString();
-    const endISO = endDate.toISOString();
-
-    const response = await apiFetch('/reservations', {
-      method: 'POST',
-      body: JSON.stringify({
-        vehicle_id: vehicle.id,
-        start_date: startISO,
-        end_date: endISO,
-      }),
-    });
-
-    // La réservation est créée, on affiche l'écran de paiement
-    Alert.alert(
-      'Réservation enregistrée ✅',
-      `Vous avez 15 minutes pour payer.\nTotal : ${totalPrice} MAD.`,
-      [
-        { 
-          text: 'Payer maintenant', 
-          onPress: () => handlePayment(response.id) 
-        },
-        { text: 'Plus tard', style: 'cancel', onPress: () => navigation.goBack() }
-      ]
-    );
-  } catch (error: any) {
-    Alert.alert('Erreur', error.message);
-  } finally {
-    setLoading(false);
-  }
-};
-
-// Fonction pour simuler le paiement
-const handlePayment = async (reservationId: string) => {
-  try {
     setLoading(true);
-    await apiFetch(`/reservations/${reservationId}/pay`, { method: 'PATCH' });
-    Alert.alert(
-      'Paiement réussi 🎉',
-      'Votre réservation est confirmée !',
-      [{ text: 'OK', onPress: () => navigation.goBack() }]
-    );
-  } catch (error: any) {
-    Alert.alert('Erreur', error.message);
-  } finally {
-    setLoading(false);
-  }
-};
+    try {
+      const startISO = startDate.toISOString();
+      const endISO = endDate.toISOString();
 
-  // Formatage de la date pour l'affichage (ex: 20 Nov 2026)
+      // ✅ Typage explicite de la réponse
+      const response = await apiFetch<{ id: string }>('/reservations', {
+        method: 'POST',
+        body: JSON.stringify({
+          vehicle_id: vehicle.id,
+          start_date: startISO,
+          end_date: endISO,
+        }),
+      });
+
+      Alert.alert(
+        'Réservation enregistrée ✅',
+        `Vous avez 15 minutes pour payer.\nTotal : ${totalPrice} MAD.`,
+        [
+          { 
+            text: 'Payer maintenant', 
+            onPress: () => handlePayment(response.id) 
+          },
+          { text: 'Plus tard', style: 'cancel', onPress: () => navigation.goBack() }
+        ]
+      );
+    } catch (error: any) {
+      Alert.alert('Erreur', error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePayment = async (reservationId: string) => {
+    try {
+      setLoading(true);
+      await apiFetch(`/reservations/${reservationId}/pay`, { method: 'PATCH' });
+      Alert.alert(
+        'Paiement réussi 🎉',
+        'Votre réservation est confirmée !',
+        [{ text: 'OK', onPress: () => navigation.goBack() }]
+      );
+    } catch (error: any) {
+      Alert.alert('Erreur', error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const formatDate = (date: Date) => {
     return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
   return (
     <View style={styles.container}>
-      {/* En-tête : Infos de la voiture */}
       <View style={styles.headerCard}>
         <Text style={styles.carTitle}>{vehicle.brand} {vehicle.model}</Text>
         <View style={styles.priceRow}>
@@ -134,7 +127,6 @@ const handlePayment = async (reservationId: string) => {
 
       <Text style={styles.sectionTitle}>Période de location</Text>
 
-      {/* Sélecteur Date de début */}
       <Text style={styles.label}>Date de début</Text>
       <TouchableOpacity style={styles.dateInput} onPress={() => setShowStartPicker(true)}>
         <Ionicons name="calendar" size={20} color="#0056b3" />
@@ -145,12 +137,11 @@ const handlePayment = async (reservationId: string) => {
           value={startDate}
           mode="date"
           display="default"
-          minimumDate={new Date()} // Empêche de choisir une date passée
+          minimumDate={new Date()}
           onChange={onStartDateChange}
         />
       )}
 
-      {/* Sélecteur Date de fin */}
       <Text style={styles.label}>Date de fin</Text>
       <TouchableOpacity style={styles.dateInput} onPress={() => setShowEndPicker(true)}>
         <Ionicons name="calendar" size={20} color="#0056b3" />
@@ -161,12 +152,11 @@ const handlePayment = async (reservationId: string) => {
           value={endDate}
           mode="date"
           display="default"
-          minimumDate={startDate} // Empêche de choisir une date avant le début
+          minimumDate={startDate}
           onChange={onEndDateChange}
         />
       )}
 
-      {/* Récapitulatif du prix */}
       <View style={styles.summaryCard}>
         <View style={styles.summaryRow}>
           <Text style={styles.summaryLabel}>Durée :</Text>
@@ -213,7 +203,6 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: '#333', marginBottom: 15 },
   label: { fontSize: 14, fontWeight: '600', color: '#444', marginBottom: 5, marginTop: 10 },
   
-  // Style des champs de date
   dateInput: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -226,7 +215,6 @@ const styles = StyleSheet.create({
   },
   dateText: { fontSize: 16, marginLeft: 10, color: '#333', fontWeight: '500' },
 
-  // Récapitulatif
   summaryCard: {
     backgroundColor: '#e8f4fd',
     padding: 15,
